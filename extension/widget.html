@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="widget.css">
+<title>PokéSurvivor Cheats</title>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="top" id="dragbar">
+    <div class="pill"><span class="dot" id="dot"></span><span id="status">READY</span></div>
+    <div class="title">⚡ PS Cheats</div>
+    <button class="icon-btn" id="hideBtn" title="Hide (Alt+Shift+P to bring back)">–</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="economy">Economy</button>
+    <button class="tab" data-tab="pokes">Pokémon</button>
+    <button class="tab" data-tab="op">OP</button>
+    <button class="tab" data-tab="extras">Extras</button>
+  </div>
+
+  <!-- ── Economy ─────────────────────────────────────────────── -->
+  <section class="pane" id="pane-economy">
+    <div class="moneybox">
+      <div class="lbl">💰 Spawn coins</div>
+      <div class="inputs">
+        <input type="number" id="mCoins" placeholder="amount" min="0">
+        <button class="btn" id="mAdd">Spawn</button>
+      </div>
+    </div>
+    <div class="moneybox">
+      <div class="lbl">🎟 Spawn tickets</div>
+      <div class="inputs">
+        <input type="number" id="mT1" placeholder="single tickets" min="0">
+        <input type="number" id="mT10" placeholder="10× tickets" min="0">
+      </div>
+      <button class="btn wide" id="tAdd">Spawn tickets</button>
+    </div>
+    <div class="note">Writes your save directly — type an amount, hit spawn, done. First time may ask the game's "are you human" check once.</div>
+  </section>
+
+  <!-- ── Pokémon ─────────────────────────────────────────────── -->
+  <section class="pane hidden" id="pane-pokes">
+    <input class="search" id="search" type="text" placeholder="Search 1025 Pokémon…">
+    <div class="chips" id="filters">
+      <button class="chip on" data-f="all">All</button>
+      <button class="chip" data-f="leg">★ Legendary</button>
+      <button class="chip" data-f="starter">Starters</button>
+      <button class="chip" id="shinyChip">✨ Shiny mode</button>
+      <select class="sel" id="sortSel">
+        <option value="dex">Sort: Dex №</option>
+        <option value="bst">Sort: Best total</option>
+        <option value="hp">Sort: HP</option>
+        <option value="spd">Sort: Speed</option>
+        <option value="name">Sort: Name</option>
+      </select>
+    </div>
+    <div class="monlist" id="monlist"></div>
+    <div class="note">Click any Pokémon to spawn it into your account — shiny mode marks it ✨. First spawn may need to pass the game's "are you human" check.</div>
+  </section>
+
+  <!-- ── OP ──────────────────────────────────────────────────── -->
+  <section class="pane hidden" id="pane-op">
+    <div class="row">
+      <div>
+        <div class="lbl">👑 God mode</div>
+        <div class="hint">never lose HP during a run</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="godMode"><span></span></label>
+    </div>
+    <div class="row">
+      <div>
+        <div class="lbl">💀 One-tap</div>
+        <div class="hint">mobs die on contact · bosses in 3 hits</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="oneTap"><span></span></label>
+    </div>
+    <div class="slider">
+      <div class="slider-head"><span class="lbl">Game speed</span><span class="val" id="speedVal">1×</span></div>
+      <input type="range" id="speed" min="0.25" max="5" step="0.25" value="1">
+    </div>
+    <div class="note">Speed scales the game's own clock while a run is active. Everything else keeps real time.</div>
+  </section>
+
+  <!-- ── Extras ──────────────────────────────────────────────── -->
+  <section class="pane hidden" id="pane-extras">
+    <div class="row">
+      <div class="lbl">Mode</div>
+      <span class="badge" id="modeBadge">…</span>
+    </div>
+    <div class="guestbox">
+      <div class="lbl">Run bonus (when a run ends)</div>
+      <div class="row">
+        <div>
+          <div class="lbl">Inflate claim</div>
+          <div class="hint">coins &amp; tickets ×N on run end</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="enabled"><span></span></label>
+      </div>
+      <div class="slider">
+        <div class="slider-head"><span class="lbl">Coins</span><span class="val" id="coinVal">×3</span></div>
+        <input type="range" id="coinMult" min="1" max="10" step="0.5" value="3">
+      </div>
+      <div class="slider">
+        <div class="slider-head"><span class="lbl">Tickets &amp; candy</span><span class="val" id="tickVal">×3</span></div>
+        <input type="range" id="tickMult" min="1" max="10" step="0.5" value="3">
+      </div>
+    </div>
+    <button class="mini-btn wide" id="resetBtn">Reset cheat settings</button>
+  </section>
+
+  <div class="logbox" id="logbox"><div class="logline muted">cheats armed — type an amount and hit spawn</div></div>
+</div>
+<script src="widget.js"></script>
+</body>
+</html>
