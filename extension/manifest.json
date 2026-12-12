@@ -1,23 +1,50 @@
 {
   "manifest_version": 3,
-  "name": "PokéSurvivor Cheats",
-  "version": "1.0.0",
-  "description": "Cheat menu for pokesurvivor.com — spawn coins, tickets and Pokémon (legendaries & shinies), god mode, one-tap and game speed.",
-  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "action": { "default_title": "PokéSurvivor Cheats: show / hide the menu", "default_icon": { "16": "icons/16.png", "48": "icons/48.png" } },
-  "permissions": ["storage"],
-  "host_permissions": ["https://pokesurvivor.com/*", "https://www.pokesurvivor.com/*"],
-  "background": { "service_worker": "background.js" },
+  "name": "Pok\u00e9Survivor Cheats",
+  "version": "1.0.1",
+  "description": "Cheat menu for pokesurvivor.com \u2014 spawn coins, tickets and Pok\u00e9mon (legendaries & shinies), god mode, one-tap and game speed.",
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Pok\u00e9Survivor Cheats: show / hide the menu",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://pokesurvivor.com/*",
+    "https://www.pokesurvivor.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://pokesurvivor.com/*", "https://www.pokesurvivor.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://pokesurvivor.com/*",
+        "https://www.pokesurvivor.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start",
       "all_frames": false
     },
     {
-      "matches": ["https://pokesurvivor.com/*", "https://www.pokesurvivor.com/*"],
-      "js": ["content-main.js"],
+      "matches": [
+        "https://pokesurvivor.com/*",
+        "https://www.pokesurvivor.com/*"
+      ],
+      "js": [
+        "content-main.js"
+      ],
       "run_at": "document_start",
       "all_frames": false,
       "world": "MAIN"
@@ -25,14 +52,26 @@
   ],
   "commands": {
     "toggle-menu": {
-      "suggested_key": { "default": "Alt+Shift+P" },
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
       "description": "Show / hide the cheat menu"
     }
   },
   "web_accessible_resources": [
     {
-      "resources": ["widget.html", "widget.js", "widget.css", "dex.json", "fonts/*", "icons/*"],
-      "matches": ["https://pokesurvivor.com/*", "https://www.pokesurvivor.com/*"]
+      "resources": [
+        "widget.html",
+        "widget.js",
+        "widget.css",
+        "dex.json",
+        "fonts/*",
+        "icons/*"
+      ],
+      "matches": [
+        "https://pokesurvivor.com/*",
+        "https://www.pokesurvivor.com/*"
+      ]
     }
   ]
 }

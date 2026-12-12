@@ -12,12 +12,41 @@
 //                       accepted. coins = round((time/5 + .25*kills + 80*bosses
 //                       + picked) * mul) — we inflate the inputs and recompute.
 //   PUT  /v1/d/save     body.save.owned / .shiny — inject spawned Pokémon.
-//   performance.now()   the game's simulation clock (q=()=>performance.now()).
-//                       Scaling it during a run = game-speed cheat.
+//   module registry     the bundle's Object.create(null) table is captured
+//                       via a one-shot proxy; its run module exposes the
+//                       game's own debugSpeed()/debugTime() hooks, which we
+//                       drive for the speed cheat (no loop rewiring).
 //   entity arrays       the game filters/iterates arrays of entity objects
 //                       (player: has .revive/.invuln; mobs: hp/maxHp/x/y).
 //                       Capturing them lets us pin HP (god mode) and zero mob
 //                       HP (one-tap) every frame.
+
+// ── 0) capture the game's module registry (runs first, at document_start) ──
+// The bundle builds its module table as `var b = Object.create(null)` and
+// assigns every module onto it. One-shot-wrap Object.create so that table
+// comes back as a proxy; when the run module ('_32b6513') lands on it we
+// keep a window handle — its native debugSpeed()/debugTime() methods are
+// the game's own speed/time cheats (same hooks its streamer mode uses).
+(() => {
+  const oc = Object.create;
+  let restored = false;
+  Object.create = function (proto, ...rest) {
+    if (!restored && proto === null) {
+      const p = new Proxy(oc.call(Object, null), {
+        set(t, k, v) {
+          t[k] = v;
+          if (k === '_32b6513' && v && typeof v === 'object') {
+            window.__psRun = v;
+            if (!restored) { restored = true; Object.create = oc; }
+          }
+          return true;
+        },
+      });
+      return p;
+    }
+    return oc.call(Object, proto, ...rest);
+  };
+})();
 
 (() => {
   if (window.__psCheatMain) return;
@@ -141,7 +170,7 @@
     }
   }
   function scheduleSaveRetry(reason) {
-    if (saveRetries >= 60) return;
+    if (saveRetries >= 240) return; // ~30 min of 8s retries — survives long human-check stalls
     saveRetries++;
     setTimeout(() => {
       if (injectOwned.size || injectShiny.size || pendingWallet) directSave('retry ' + saveRetries);
@@ -177,6 +206,7 @@
     if (m.type === 'apply') {
       acked = true;
       S = { ...DEFAULTS, ...(m.settings || {}) };
+      applySpeed();
       if (m.spawnQueue) {
         for (const d of m.spawnQueue.r || []) if (!spawnQueue.r.includes(d)) spawnQueue.r.push(d);
         for (const d of m.spawnQueue.w || []) if (!spawnQueue.w.includes(d)) spawnQueue.w.push(d);
@@ -315,8 +345,8 @@
           if (netLog.length > 30) netLog.shift();
         }
       } catch (e) {}
-      if (isRunStart && !runActive) { runActive = true; send({ type: 'state', runActive }); }
-      if (isRunEnd && runActive) { runActive = false; send({ type: 'state', runActive }); }
+      if (isRunStart && !runActive) { runActive = true; applySpeed(); send({ type: 'state', runActive }); }
+      if (isRunEnd && runActive) { runActive = false; applySpeed(); send({ type: 'state', runActive }); }
 
       const p = origFetch.apply(this, args);
       if (isRunEnd && p && p.then) {
@@ -335,50 +365,23 @@
     } catch (e) { return origFetch.apply(this, args); }
   };
 
-  // ── 2) game-speed cheat: drive the rAF clock ourselves ─────────────────
-  // The game reads its delta from the requestAnimationFrame timestamp
-  // argument (it never calls performance.now), so hook rAF:
-  // every queued callback runs inside ONE browser-driven flush; the game's
-  // per-tick re-registrations become in-process extra rounds instead of new
-  // browser frames, so speed >1 multiplies simulation steps without
-  // multiplying rAF registrations (no runaway), and <1 just scales the delta.
-  const perfNowOrig = performance.now.bind(performance);
-  const rafOrig = window.requestAnimationFrame.bind(window);
-  let frameQueue = [];         // callbacks registered since the last flush
-  let flushScheduled = false;
-  let vLast = null;            // last virtual timestamp handed out
-  let rLast = null;            // last real rAF timestamp
-  let carry = 0;               // fractional extra step accumulator
-  function flush(ts) {
-    flushScheduled = false;
-    if (rLast == null || vLast == null || ts < rLast) { rLast = ts; vLast = ts; }
-    const dt = Math.min(100, ts - rLast); rLast = ts;
-    let rounds = 1;
-    if (runActive && S.speed !== 1) {
-      if (S.speed < 1) {
-        vLast += dt * S.speed;               // slow-mo: scaled single step
-      } else {
-        vLast += dt;                         // fast: whole extra steps below
-        const total = (S.speed - 1) + carry;
-        rounds += Math.min(10, Math.floor(total));
-        carry = total - Math.floor(total);
-      }
-    } else {
-      vLast = ts;                            // passthrough outside runs
-    }
-    for (let i = 0; i < rounds && frameQueue.length; i++) {
-      const q = frameQueue; frameQueue = [];
-      for (const c of q) { try { c(vLast); } catch (e) {} }
-    }
-    // anything registered during the last round runs next frame (or now if
-    // no flush is pending, so a starved loop can't die)
-    if (frameQueue.length && !flushScheduled) { flushScheduled = true; rafOrig(flush); }
+  // ── 2) game-speed cheat: the game's own multiplier ─────────────────────
+  // The run module (captured as window.__psRun via the Object.create proxy)
+  // exposes debugSpeed(n) — the same hook its streamer mode uses. It sets the
+  // module's internal speed multiplier b7, which scales every sim delta
+  // (dt*speed, clamped at 33 ms/frame inside the game). Runs above 1× set the
+  // game's own debug flag, which just excludes the run from the leaderboard —
+  // exactly the low-profile behavior we want. No rAF rewiring, so the game
+  // loop stays 100% stock.
+  let lastAppliedSpeed = null;
+  function applySpeed() {
+    const run = window.__psRun;
+    if (!run || typeof run.debugSpeed !== 'function') return false;
+    const sp = runActive ? S.speed : 1;
+    if (sp === lastAppliedSpeed) return true;
+    try { run.debugSpeed(sp); lastAppliedSpeed = sp; return true; } catch (e) { return false; }
   }
-  window.requestAnimationFrame = function (cb) {
-    frameQueue.push(cb);
-    if (!flushScheduled) { flushScheduled = true; rafOrig(flush); }
-    return 0;
-  };
+  const perfNowOrig = performance.now.bind(performance);
 
   // ── 3) god mode / one-tap: capture entities from array callbacks ───────
   // The game's own code runs entity arrays through .filter / iteration
@@ -427,8 +430,10 @@
   const forEachOrig = Array.prototype.forEach;
   Array.prototype.forEach = function (...a) { scanArray(this); return forEachOrig.apply(this, a); };
 
-  // announce readiness to the bridge once it arrives (retry until acked)
-  const readyTimer = setInterval(() => { if (!acked) send({ type: 'main-ready' }); }, 250);
+  // announce readiness to the bridge once it arrives (retry until acked);
+  // also keep the native speed synced in case the run module was captured
+  // after settings changed or a run was already live
+  const readyTimer = setInterval(() => { if (!acked) send({ type: 'main-ready' }); applySpeed(); }, 250);
   setTimeout(() => send({ type: 'state', runActive, saldo }), 600);
   // debug probe for testing
   window.__psCheatDbg = () => ({
@@ -437,5 +442,8 @@
     wallet: pendingWallet, queue: { r: spawnQueue.r.length, w: spawnQueue.w.length },
     log: logLines.slice(-6),
     net: netLog.slice(-20),
+    runActive, speed: S.speed, speedApplied: lastAppliedSpeed,
+    runModule: !!(window.__psRun && window.__psRun.debugSpeed),
+    clock: (() => { try { return window.__psRun && window.__psRun.clock; } catch (e) { return null; } })(),
   });
 })();

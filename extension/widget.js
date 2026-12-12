@@ -115,17 +115,31 @@
   }
 
   // ── drag (bridge moves the iframe) ─────────────────────────────────
-  let dragAcc = null;
+  // Batch moves to one message per animation frame — per-pixel messages
+  // make the iframe stutter.
+  let dragAcc = null, dragRaf = 0;
   dragbar.addEventListener('pointerdown', (e) => {
     dragAcc = { x: e.clientX, y: e.clientY };
     dragbar.setPointerCapture(e.pointerId);
   });
   dragbar.addEventListener('pointermove', (e) => {
     if (!dragAcc) return;
-    const dx = e.clientX - dragAcc.x, dy = e.clientY - dragAcc.y;
-    if (dx || dy) { dragAcc = { x: e.clientX, y: e.clientY }; send({ type: 'drag', dx, dy }); }
+    dragAcc.dx = (dragAcc.dx || 0) + (e.clientX - dragAcc.x);
+    dragAcc.dy = (dragAcc.dy || 0) + (e.clientY - dragAcc.y);
+    dragAcc.x = e.clientX; dragAcc.y = e.clientY;
+    if (!dragRaf) {
+      dragRaf = requestAnimationFrame(() => {
+        dragRaf = 0;
+        if (dragAcc && (dragAcc.dx || dragAcc.dy)) {
+          send({ type: 'drag', dx: dragAcc.dx, dy: dragAcc.dy });
+          dragAcc.dx = 0; dragAcc.dy = 0;
+        }
+      });
+    }
   });
-  dragbar.addEventListener('pointerup', () => { dragAcc = null; });
+  const dragEnd = () => { dragAcc = null; if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; } };
+  dragbar.addEventListener('pointerup', dragEnd);
+  dragbar.addEventListener('pointercancel', dragEnd);
 
   hideBtn.addEventListener('click', () => send({ type: 'hide' }));
 

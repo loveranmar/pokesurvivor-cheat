@@ -52,11 +52,18 @@
   let mini = null;
   let visible = false;
   let pos = null;   // dragged position {x, y}, persisted
+  let dragSaveT = 0;
 
   chrome.storage.local.get('pscheat.pos', (res) => {
     pos = (res && res['pscheat.pos']) || null;
-    if (frame && pos) { frame.style.left = pos.x + 'px'; frame.style.top = pos.y + 'px'; }
+    if (frame && pos) place();
   });
+
+  function place() {
+    frame.style.left = '0px';
+    frame.style.top = '0px';
+    frame.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+  }
 
   function show() {
     if (!frame) {
@@ -69,7 +76,7 @@
         'width:384px', 'height:660px', 'border:0', 'margin:0', 'padding:0',
         'background:transparent', 'color-scheme:light',
       ].join(';');
-      if (pos) { frame.style.left = pos.x + 'px'; frame.style.top = pos.y + 'px'; }
+      if (pos) place();
       (document.body || document.documentElement).appendChild(frame);
     }
     frame.style.display = '';
@@ -187,9 +194,12 @@
         if (frame) {
           pos = pos || { x: frame.offsetLeft, y: frame.offsetTop };
           pos.x += m.dx; pos.y += m.dy;
-          frame.style.left = pos.x + 'px';
-          frame.style.top = pos.y + 'px';
-          chrome.storage.local.set({ 'pscheat.pos': pos });
+          // transform moves it on the compositor — no layout, no stutter
+          frame.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+          frame.style.left = '0px';
+          frame.style.top = '0px';
+          clearTimeout(dragSaveT);
+          dragSaveT = setTimeout(() => chrome.storage.local.set({ 'pscheat.pos': pos }), 400);
         }
       } else if (m.type === 'mode') {
         frame.contentWindow.postMessage({ __ps: 1, dir: 'bridge', tok: TOK, type: 'mode', mode: isGuest() ? 'guest' : 'cloud' }, '*');
